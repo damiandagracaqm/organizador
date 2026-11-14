@@ -245,9 +245,27 @@ function crumbs(list){
   el.innerHTML=list.map(([t,u],i)=>(i?'<i class="ti ti-chevron-right" style="font-size:13px;opacity:.6"></i>':'')+(u?`<a href="${u}">${i===0?'<i class="ti ti-home" style="font-size:15px;vertical-align:-2px"></i> ':''}${esc(t)}</a>`:`<span class="cur">${esc(t)}</span>`)).join('');
   el.scrollLeft=el.scrollWidth;
 }
+function gasKeys(){try{return{jb:localStorage.getItem('jb_key')||'',ib:localStorage.getItem('imgbb_key')||''}}catch(e){return{jb:'',ib:''}}}
+function gasBanner(){
+  if(C.jbKey&&C.bin)return '';
+  const g=gasKeys();if(!g.jb)return '';
+  return `<div class="note" style="cursor:default;border-color:var(--ac);margin-top:12px"><div style="font-weight:600;margin-bottom:4px"><i class="ti ti-plug-connected"></i> Encontré las claves del GAS Tracker en este dispositivo</div><div class="hint" style="margin-bottom:10px">Con un toque se conecta la sincronización${g.ib?' y la subida de fotos':''}. El GAS Tracker no se toca: el Organizador usa su propia base.</div><button class="pri" id="useGas"><i class="ti ti-link"></i>Conectar</button></div>`;
+}
+async function connectGas(){
+  const g=gasKeys();if(!g.jb)return toast('No encontré las claves del GAS Tracker en este dispositivo');
+  C.jbKey=g.jb;if(g.ib&&!C.ibKey)C.ibKey=g.ib;localStorage.setItem(LSC,JSON.stringify(C));
+  toast('Buscando tu base del Organizador…',10000);
+  let found='';
+  try{
+    const r=await fetch(JB+'/c/uncategorized/bins',{headers:{'X-Master-Key':C.jbKey}});
+    if(r.ok){const l=await r.json();const b=(Array.isArray(l)?l:[]).find(x=>x.snippetMeta&&x.snippetMeta.name==='organizador');if(b)found=b.record}
+  }catch(e){}
+  if(found){C.bin=found;localStorage.setItem(LSC,JSON.stringify(C));await pull(true);toast('Conectado a tu base existente');render();return}
+  C.bin='';await newBin(true);
+}
 function vHome(){
   const ps=S.root.children;
-  return `<h1>Proyectos</h1><div class="grid" style="margin-top:12px">`+ps.map(p=>{const s=stats(p);const pc=s.tot?Math.round(s.done/s.tot*100):0;
+  return `<h1>Proyectos</h1>${gasBanner()}<div class="grid" style="margin-top:12px">`+ps.map(p=>{const s=stats(p);const pc=s.tot?Math.round(s.done/s.tot*100):0;
     return `<a class="pcard" href="${href(p.id)}"><i class="ti ${p.icon||'ti-folder'}" style="font-size:22px;color:var(--tx2)"></i><div class="nm">${esc(p.title)}</div><div class="meta"><span>${s.tot} tareas</span><span>${s.done} hechas</span>${p.due?`<span class="${isLate(p)?'late':''}"><i class="ti ti-calendar"></i>${fmtD(p.due)}</span>`:''}</div><div class="bar"><i style="width:${pc}%"></i></div></a>`}).join('')+
   `</div><div class="list" style="margin-top:12px"><form class="addrow" style="border:0" data-add="root"><input name="t" placeholder="Nuevo proyecto" autocomplete="off"><button class="pri" type="submit"><i class="ti ti-plus"></i></button></form></div>`;
 }
@@ -318,6 +336,7 @@ function resHtml(){
 function vAjustes(){
   const code=C.jbKey?btoa(unescape(encodeURIComponent(JSON.stringify({jbKey:C.jbKey,bin:C.bin,ibKey:C.ibKey})))):'';
   return `<h1>Ajustes</h1><div class="cfg">
+  ${gasBanner()}
   <p class="hint">Para usarla en el celular y la PC con los mismos datos, cargá las claves en un dispositivo y después copiá el código de configuración al otro.</p>
   <div class="sec"><h2><i class="ti ti-cloud"></i>Sincronización (JSONBin)</h2></div>
   <label>Master key de JSONBin</label><input id="jbKey" type="password" value="${esc(C.jbKey||'')}" autocomplete="off">
@@ -411,6 +430,7 @@ document.addEventListener('click',e=>{
   if(d.addph){addPhotos(d.addph);return}
   if(d.ph){lightbox(d.ph,+d.i);return}
   const id=t.id;
+  if(id==='useGas'){connectGas();return}
   if(id==='saveCfg'){readCfg();toast('Ajustes guardados');pull();render();return}
   if(id==='newBin'){newBin();return}
   if(id==='syncNow'){readCfg();pull();return}
@@ -435,8 +455,8 @@ document.addEventListener('input',e=>{if(e.target.id==='q'){searchQ=e.target.val
 document.addEventListener('keydown',e=>{if(e.target.id==='ttl'&&e.key==='Enter')e.target.blur()});
 function curNode(){const ids=(location.hash||'').replace(/^#\/?/,'').split('/').filter(Boolean);const id=ids[ids.length-1];return id&&M[id]?M[id].n:null}
 function readCfg(){['jbKey','bin','ibKey'].forEach(k=>{const el=document.getElementById(k);if(el)C[k]=el.value.trim()});localStorage.setItem(LSC,JSON.stringify(C))}
-async function newBin(){
-  readCfg();if(!C.jbKey)return toast('Primero cargá la master key de JSONBin');
+async function newBin(skipRead){
+  if(!skipRead)readCfg();if(!C.jbKey)return toast('Primero cargá la master key de JSONBin');
   if(C.bin&&!confirm('Ya tenés una base configurada. ¿Crear otra nueva con los datos de este dispositivo?'))return;
   try{
     const r=await fetch(JB+'/b',{method:'POST',headers:{'Content-Type':'application/json','X-Master-Key':C.jbKey,'X-Bin-Private':'true','X-Bin-Name':'organizador'},body:JSON.stringify(S)});
