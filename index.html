@@ -106,6 +106,34 @@ nav.bot .ti{font-size:22px}
 .cfg label{display:block;font-size:13px;color:var(--tx2);margin:14px 0 4px}
 .path{font-size:12px;color:var(--tx3)}
 .spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+body{--pc:#5b6ee1}
+.tint{background:color-mix(in srgb,var(--pc) 13%,var(--card))}
+.pcard{border-top:4px solid var(--pc);background:color-mix(in srgb,var(--pc) 6%,var(--card))}
+.pcard:hover{border-color:var(--pc)}
+.badge{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--pc) 18%,var(--card));color:var(--pc)}
+.badge .ti{font-size:22px}
+.bar i{background:var(--pc)}
+.nhead{display:flex;align-items:center;gap:12px;margin:14px 0 6px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--pc) 12%,var(--bg));border-left:5px solid var(--pc)}
+.nhead .ttl{margin:0;flex:1;min-width:0;min-height:0;resize:none;overflow:hidden;line-height:1.25;font-size:19px}
+.sec h2 .ti{color:var(--pc)}
+.seg button.on{background:var(--pc);color:#fff}
+button.pri{background:var(--pc);border-color:var(--pc);color:#fff}
+.row{border-left:4px solid transparent}
+.row.curso{border-left-color:var(--ac)}.row.done{border-left-color:var(--ok)}
+.row:hover{background:color-mix(in srgb,var(--pc) 7%,var(--card))}
+.kcol.k-pend{background:color-mix(in srgb,var(--tx3) 14%,var(--bg))}
+.kcol.k-curso{background:color-mix(in srgb,var(--ac) 16%,var(--bg))}
+.kcol.k-hecho{background:color-mix(in srgb,var(--ok) 16%,var(--bg))}
+.k-curso h3{color:var(--ac)}.k-hecho h3{color:var(--ok)}
+.kcard{border-left:4px solid var(--pc)}
+.note{border-left:4px solid color-mix(in srgb,var(--pc) 60%,transparent)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--pc);display:inline-block;flex-shrink:0}
+nav.bot a.on{color:var(--pc)}
+.crumbs .cur{color:var(--pc)}
+.swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-bottom:14px}
+.swatches button{aspect-ratio:1;border-radius:50%;border:3px solid transparent;padding:0}
+.swatches button.on{border-color:var(--tx)}
+h1{color:var(--tx)}
 </style>
 </head>
 <body>
@@ -123,6 +151,10 @@ const LS='org_state',LSC='org_cfg',JB='https://api.jsonbin.io/v3';
 const ST={pend:'Pendiente',curso:'En curso',hecho:'Hecho'};
 const STI={pend:'ti-circle',curso:'ti-progress',hecho:'ti-circle-check'};
 const ICONS=['ti-folder','ti-flame','ti-gauge','ti-truck','ti-tool','ti-bolt','ti-building-factory','ti-clipboard-list','ti-flask','ti-file-text','ti-users','ti-star'];
+const COLORS={naranja:'#e8742a',azul:'#2f7fd6',verde:'#2f9e5a',violeta:'#7c5cd6',rosa:'#d6457f',turquesa:'#159aa0',rojo:'#d63c3c',ocre:'#c4931a'};
+const CKEYS=Object.keys(COLORS);
+function projOf(id){const p=pathOf(id);return p[0]||null}
+function colorOf(id){const p=projOf(id);if(!p)return COLORS.azul;if(p.color&&COLORS[p.color])return COLORS[p.color];const i=S.root.children.indexOf(p);return COLORS[CKEYS[(i<0?0:i)%CKEYS.length]]}
 let S,C,M={},dirty=false,pushT=null,syncState='off',searchQ='';
 
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -135,9 +167,9 @@ const fmtD=d=>{if(!d)return'';const[y,m,dd]=d.split('-');return dd+'/'+m};
 const fmtTs=t=>new Date(t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 
 function seed(){
-  const p=mk('Mantenimiento Prometheus',{icon:'ti-flame'});
+  const p=mk('Mantenimiento Prometheus',{icon:'ti-flame',color:'naranja'});
   ['Generar plan de mantenimiento','Revisión de aceite con laboratorio','Seguimiento de componentes','Informes'].forEach(t=>p.children.push(mk(t)));
-  return{v:1,updatedAt:0,root:{id:'root',title:'Proyectos',children:[p,mk('Mantenimiento reguladoras',{icon:'ti-gauge'}),mk('Nuevas unidades',{icon:'ti-truck'})],notes:[],photos:[]}};
+  return{v:1,updatedAt:0,root:{id:'root',title:'Proyectos',children:[p,mk('Mantenimiento reguladoras',{icon:'ti-gauge',color:'azul'}),mk('Nuevas unidades',{icon:'ti-truck',color:'verde'})],notes:[],photos:[]}};
 }
 function load(){
   try{S=JSON.parse(localStorage.getItem(LS))}catch(e){}
@@ -225,7 +257,7 @@ function render(){
   index();
   const h=location.hash||'#/';
   const app=document.getElementById('app');
-  let tab='home';
+  let tab='home';document.body.style.setProperty('--pc','#5b6ee1');
   if(h==='#agenda'){tab='agenda';crumbs([['Agenda']]);app.innerHTML=vAgenda()}
   else if(h==='#buscar'){tab='buscar';crumbs([['Buscar']]);app.innerHTML=vBuscar();const q=document.getElementById('q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}
   else if(h==='#ajustes'){tab='ajustes';crumbs([['Ajustes']]);app.innerHTML=vAjustes()}
@@ -233,9 +265,9 @@ function render(){
     const ids=h.replace(/^#\/?/,'').split('/').filter(Boolean);
     const id=ids[ids.length-1];
     if(id&&M[id]){
-      const p=pathOf(id);
+      const p=pathOf(id);document.body.style.setProperty('--pc',colorOf(id));
       crumbs([['Proyectos','#/'],...p.map((n,i)=>[n.title||'Sin título',i<p.length-1?href(n.id):null])]);
-      app.innerHTML=vNode(M[id].n);
+      app.innerHTML=vNode(M[id].n);fitTtl();
     }else{crumbs([['Proyectos']]);app.innerHTML=vHome()}
   }
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.n===tab));
@@ -266,12 +298,12 @@ async function connectGas(){
 function vHome(){
   const ps=S.root.children;
   return `<h1>Proyectos</h1>${gasBanner()}<div class="grid" style="margin-top:12px">`+ps.map(p=>{const s=stats(p);const pc=s.tot?Math.round(s.done/s.tot*100):0;
-    return `<a class="pcard" href="${href(p.id)}"><i class="ti ${p.icon||'ti-folder'}" style="font-size:22px;color:var(--tx2)"></i><div class="nm">${esc(p.title)}</div><div class="meta"><span>${s.tot} tareas</span><span>${s.done} hechas</span>${p.due?`<span class="${isLate(p)?'late':''}"><i class="ti ti-calendar"></i>${fmtD(p.due)}</span>`:''}</div><div class="bar"><i style="width:${pc}%"></i></div></a>`}).join('')+
+    return `<a class="pcard" href="${href(p.id)}" style="--pc:${colorOf(p.id)}"><div class="badge"><i class="ti ${p.icon||'ti-folder'}"></i></div><div class="nm">${esc(p.title)}</div><div class="meta"><span>${s.tot} tareas</span><span>${s.done} hechas</span>${p.due?`<span class="${isLate(p)?'late':''}"><i class="ti ti-calendar"></i>${fmtD(p.due)}</span>`:''}</div><div class="bar"><i style="width:${pc}%"></i></div></a>`}).join('')+
   `</div><div class="list" style="margin-top:12px"><form class="addrow" style="border:0" data-add="root"><input name="t" placeholder="Nuevo proyecto" autocomplete="off"><button class="pri" type="submit"><i class="ti ti-plus"></i></button></form></div>`;
 }
 function rowHtml(c){
   const s=stats(c);
-  return `<div class="row ${c.status==='hecho'?'done':''}" data-open="${c.id}">
+  return `<div class="row ${c.status==='hecho'?'done':c.status}" data-open="${c.id}">
     <button class="chk ${c.status}" data-cycle="${c.id}" aria-label="Cambiar estado"><i class="ti ${STI[c.status]}"></i></button>
     <div class="main"><div class="t">${esc(c.title)}</div><div class="meta">
       ${c.status==='curso'?'<span style="color:var(--ac)">En curso</span>':''}
@@ -286,7 +318,8 @@ function rowHtml(c){
 function vNode(n){
   const depth=M[n.id].d, kids=n.children, lbl=depth===1?'Tareas':'Subtareas';
   const kanban=n.view==='kanban';
-  let h=`<input class="ttl" id="ttl" value="${esc(n.title)}" data-id="${n.id}" aria-label="Título">
+  const proj=projOf(n.id);
+  let h=`<div class="nhead"><div class="badge"><i class="ti ${depth===1?(n.icon||'ti-folder'):(n.status==='hecho'?'ti-circle-check':'ti-subtask')}"></i></div><textarea class="ttl" id="ttl" rows="1" data-id="${n.id}" aria-label="Título">${esc(n.title)}</textarea></div>
   <div class="props">
     <div class="seg">${Object.keys(ST).map(k=>`<button data-status="${k}" class="${n.status===k?'on':''}">${ST[k]}</button>`).join('')}</div>
     <input type="date" id="due" value="${n.due||''}" aria-label="Fecha límite" title="Fecha límite">
@@ -297,7 +330,7 @@ function vNode(n){
     ${kids.length?`<div class="seg"><button data-view="list" class="${kanban?'':'on'}" aria-label="Lista"><i class="ti ti-list"></i></button><button data-view="kanban" class="${kanban?'on':''}" aria-label="Kanban"><i class="ti ti-layout-kanban"></i></button></div>`:''}</div>`;
   const addForm=`<form class="addrow" data-add="${n.id}"><input name="t" placeholder="Agregar ${depth===1?'tarea':'subtarea'}" autocomplete="off"><button class="pri" type="submit" aria-label="Agregar"><i class="ti ti-plus"></i></button></form>`;
   if(kanban&&kids.length){
-    h+=`<div class="kan">`+Object.keys(ST).map((k,ki)=>`<div class="kcol"><h3><i class="ti ${STI[k]}"></i>${ST[k]} · ${kids.filter(c=>c.status===k).length}</h3>`+
+    h+=`<div class="kan">`+Object.keys(ST).map((k,ki)=>`<div class="kcol k-${k}"><h3><i class="ti ${STI[k]}"></i>${ST[k]} · ${kids.filter(c=>c.status===k).length}</h3>`+
       kids.filter(c=>c.status===k).map(c=>{const s=stats(c);return `<div class="kcard" data-open="${c.id}"><div>${esc(c.title)}</div><div class="meta">${s.tot?`<span><i class="ti ti-list-check"></i>${s.done}/${s.tot}</span>`:''}${c.photos.length?`<span><i class="ti ti-photo"></i>${c.photos.length}</span>`:''}${c.due?`<span class="${isLate(c)?'late':''}"><i class="ti ti-calendar"></i>${fmtD(c.due)}</span>`:''}${c.prio?`<span class="pill p-${c.prio}">${c.prio}</span>`:''}</div>
       <div class="kmv"><button data-mv="${c.id}" data-dir="-1" ${ki===0?'style="visibility:hidden"':''} aria-label="Mover a la izquierda"><i class="ti ti-arrow-left"></i></button><button data-mv="${c.id}" data-dir="1" ${ki===2?'style="visibility:hidden"':''} aria-label="Mover a la derecha"><i class="ti ti-arrow-right"></i></button></div></div>`}).join('')+`</div>`).join('')+`</div><div class="list" style="margin-top:8px">${addForm.replace('class="addrow"','class="addrow" style="border:0"')}</div>`;
   }else{
@@ -323,7 +356,7 @@ function vAgenda(){
   if(curso.length)h+=`<div class="sec"><h2>En curso sin fecha · ${curso.length}</h2></div><div class="list">${curso.map(agRow).join('')}</div>`;
   return h;
 }
-function agRow(n){const p=pathOf(n.id).slice(0,-1).map(x=>x.title).join(' › ');return rowHtml(n).replace('<div class="main">',`<div class="main"><div class="path">${esc(p)}</div>`)}
+function agRow(n){const p=pathOf(n.id).slice(0,-1).map(x=>x.title).join(' › ');return rowHtml(n).replace('data-open=',`style="--pc:${colorOf(n.id)}" data-open=`).replace('<div class="main">',`<div class="main"><div class="path" style="display:flex;align-items:center;gap:6px"><span class="dot"></span>${esc(p||'Proyecto')}</div>`)}
 function vBuscar(){
   let h=`<h1>Buscar</h1><input id="q" placeholder="Buscar en tareas y notas" value="${esc(searchQ)}" autocomplete="off" style="margin-top:8px"><div id="res" style="margin-top:12px">${resHtml()}</div>`;
   return h;
@@ -365,7 +398,7 @@ function closeSheet(){const s=document.getElementById('sheet');s&&s.remove()}
 function nodeMenu(id){
   const e=M[id],n=e.n,sib=e.p.children,i=sib.indexOf(n),isProj=e.p.id==='root';
   sheet(`<h3>${esc(n.title)}</h3><div class="menu">
-    ${isProj?'<button data-a="icon"><i class="ti ti-icons"></i>Cambiar ícono</button>':''}
+    ${isProj?'<button data-a="icon"><i class="ti ti-palette"></i>Color e ícono</button>':''}
     ${i>0?'<button data-a="up"><i class="ti ti-arrow-up"></i>Subir</button>':''}
     ${i<sib.length-1?'<button data-a="down"><i class="ti ti-arrow-down"></i>Bajar</button>':''}
     <button data-a="move"><i class="ti ti-arrows-move"></i>Mover a otro lugar</button>
@@ -374,7 +407,10 @@ function nodeMenu(id){
       const a=b.dataset.a;
       if(a==='x')return closeSheet();
       if(a==='up'||a==='down'){const j=a==='up'?i-1:i+1;[sib[i],sib[j]]=[sib[j],sib[i]];closeSheet();save();return}
-      if(a==='icon')return sheet(`<h3>Ícono</h3><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px">${ICONS.map(ic=>`<button data-ic="${ic}" style="justify-content:center;padding:12px"><i class="ti ${ic}" style="font-size:22px"></i></button>`).join('')}</div>`,bg2=>bg2.querySelectorAll('[data-ic]').forEach(x=>x.onclick=()=>{n.icon=x.dataset.ic;closeSheet();save()}));
+      if(a==='icon')return sheet(`<h3>Color</h3><div class="swatches">${CKEYS.map(k=>`<button data-col="${k}" class="${colorOf(n.id)===COLORS[k]?'on':''}" style="background:${COLORS[k]}" aria-label="${k}"></button>`).join('')}</div><h3>Ícono</h3><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px">${ICONS.map(ic=>`<button data-ic="${ic}" style="justify-content:center;padding:12px;${(n.icon||'ti-folder')===ic?'border-color:var(--pc);color:var(--pc)':''}"><i class="ti ${ic}" style="font-size:22px"></i></button>`).join('')}</div>`,bg2=>{
+        bg2.querySelectorAll('[data-ic]').forEach(x=>x.onclick=()=>{n.icon=x.dataset.ic;closeSheet();save()});
+        bg2.querySelectorAll('[data-col]').forEach(x=>x.onclick=()=>{n.color=x.dataset.col;closeSheet();save()});
+      });
       if(a==='move')return moveSheet(id);
       if(a==='del'){
         const cnt=(function c(x){return x.children.reduce((s,y)=>s+1+c(y),0)})(n);
@@ -441,7 +477,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,v=(f.t&&f.t.value||'').trim();if(!v)return;
-  if(f.dataset.add){const p=M[f.dataset.add].n;p.children.push(mk(v,f.dataset.add==='root'?{icon:'ti-folder'}:{}));save();const inp=document.querySelector(`[data-add="${f.dataset.add}"] input`);inp&&inp.focus();return}
+  if(f.dataset.add){const p=M[f.dataset.add].n;p.children.push(mk(v,f.dataset.add==='root'?{icon:'ti-folder',color:CKEYS[p.children.length%CKEYS.length]}:{}));save();const inp=document.querySelector(`[data-add="${f.dataset.add}"] input`);inp&&inp.focus();return}
   if(f.dataset.noteAdd){M[f.dataset.noteAdd].n.notes.push({id:uid(),text:v,date:Date.now()});save();toast('Nota agregada')}
 });
 document.addEventListener('change',e=>{
@@ -451,8 +487,10 @@ document.addEventListener('change',e=>{
   else if(t.id==='prio'&&cur){cur.prio=t.value;save()}
   else if(t.id==='impf'&&t.files[0]){t.files[0].text().then(tx=>{const d=JSON.parse(tx);if(!d.root)throw 0;if(!confirm('¿Reemplazar todos los datos actuales por los del archivo?'))return;S=d;save();toast('Datos importados')}).catch(()=>toast('El archivo no es válido'))}
 });
-document.addEventListener('input',e=>{if(e.target.id==='q'){searchQ=e.target.value;document.getElementById('res').innerHTML=resHtml()}});
-document.addEventListener('keydown',e=>{if(e.target.id==='ttl'&&e.key==='Enter')e.target.blur()});
+function fitTtl(){const t=document.getElementById('ttl');if(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}}
+window.addEventListener('resize',fitTtl);
+document.addEventListener('input',e=>{if(e.target.id==='ttl')fitTtl();if(e.target.id==='q'){searchQ=e.target.value;document.getElementById('res').innerHTML=resHtml()}});
+document.addEventListener('keydown',e=>{if(e.target.id==='ttl'&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
 function curNode(){const ids=(location.hash||'').replace(/^#\/?/,'').split('/').filter(Boolean);const id=ids[ids.length-1];return id&&M[id]?M[id].n:null}
 function readCfg(){['jbKey','bin','ibKey'].forEach(k=>{const el=document.getElementById(k);if(el)C[k]=el.value.trim()});localStorage.setItem(LSC,JSON.stringify(C))}
 async function newBin(skipRead){
