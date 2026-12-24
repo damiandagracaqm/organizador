@@ -138,6 +138,7 @@ body{--pc:#5b6ee1}
 .nhead{display:flex;align-items:center;gap:12px;margin:14px 0 6px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--pc) 12%,var(--bg));border-left:5px solid var(--pc)}
 .nhead .ttl{margin:0;flex:1;min-width:0;min-height:0;resize:none;overflow:hidden;line-height:1.25;font-size:19px}
 .sec h2 .ti{color:var(--pc)}
+.donesec{margin-top:16px}.donesec h2 .ti{color:var(--ok)}
 .seg button.on{background:var(--pc);color:#fff}
 button.pri{background:var(--pc);border-color:var(--pc);color:#fff}
 .row{border-left:4px solid transparent}
@@ -481,7 +482,9 @@ function vNode(n){
       kids.filter(c=>c.status===k).map(c=>{const s=stats(c);return `<div class="kcard" data-open="${c.id}"><div>${esc(c.title)}</div><div class="meta">${s.tot?`<span><i class="ti ti-list-check"></i>${s.done}/${s.tot}</span>`:''}${c.photos.length?`<span><i class="ti ti-photo"></i>${c.photos.length}</span>`:''}${c.due?`<span class="${isLate(c)?'late':''}"><i class="ti ti-calendar"></i>${fmtD(c.due)}</span>`:''}${c.prio?`<span class="pill p-${c.prio}">${c.prio}</span>`:''}</div>
       <div class="kmv"><button data-mv="${c.id}" data-dir="-1" ${ki===0?'style="visibility:hidden"':''} aria-label="Mover a la izquierda"><i class="ti ti-arrow-left"></i></button><button data-mv="${c.id}" data-dir="1" ${ki===2?'style="visibility:hidden"':''} aria-label="Mover a la derecha"><i class="ti ti-arrow-right"></i></button></div></div>`}).join('')+`</div>`).join('')+`</div><div class="list" style="margin-top:8px">${addForm.replace('class="addrow"','class="addrow" style="border:0"')}</div>`;
   }else{
-    h+=`<div class="list">${kids.map(rowHtml).join('')}${addForm.replace('class="addrow"',kids.length?'class="addrow"':'class="addrow" style="border:0"')}</div>`;
+    const open=kids.filter(c=>c.status!=='hecho'),done=kids.filter(c=>c.status==='hecho');
+    h+=`<div class="list">${open.map(rowHtml).join('')}${addForm.replace('class="addrow"',open.length?'class="addrow"':'class="addrow" style="border:0"')}</div>`;
+    if(done.length)h+=`<div class="sec donesec"><h2><i class="ti ti-circle-check"></i>Hechas · ${done.length}</h2></div><div class="list">${done.map(rowHtml).join('')}</div>`;
   }
   h+=`<div class="sec"><h2><i class="ti ti-notes"></i>Notas</h2></div>`+
     n.notes.slice().reverse().map(x=>`<div class="note rich" data-note="${x.id}"><div class="d">${fmtTs(x.date)}<i class="ti ti-pencil" style="float:right;font-size:15px"></i></div>${noteBody(x)}</div>`).join('')+
@@ -544,16 +547,17 @@ function sheet(html,onMount,cls=''){
 function closeSheet(){const s=document.getElementById('sheet');s&&s.remove()}
 function nodeMenu(id){
   const e=M[id],n=e.n,sib=e.p.children,i=sib.indexOf(n),isProj=e.p.id==='root';
+  const near=d=>{for(let j=i+d;j>=0&&j<sib.length;j+=d)if(isProj||(sib[j].status==='hecho')===(n.status==='hecho'))return j;return -1};
   sheet(`<h3>${esc(n.title)}</h3><div class="menu">
     ${isProj?'<button data-a="icon"><i class="ti ti-palette"></i>Color e ícono</button>':''}
-    ${i>0?'<button data-a="up"><i class="ti ti-arrow-up"></i>Subir</button>':''}
-    ${i<sib.length-1?'<button data-a="down"><i class="ti ti-arrow-down"></i>Bajar</button>':''}
+    ${near(-1)>=0?'<button data-a="up"><i class="ti ti-arrow-up"></i>Subir</button>':''}
+    ${near(1)>=0?'<button data-a="down"><i class="ti ti-arrow-down"></i>Bajar</button>':''}
     <button data-a="move"><i class="ti ti-arrows-move"></i>Mover a otro lugar</button>
     <button data-a="del" class="danger"><i class="ti ti-trash"></i>Eliminar</button>
     <button data-a="x"><i class="ti ti-x"></i>Cancelar</button></div>`,bg=>bg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
       const a=b.dataset.a;
       if(a==='x')return closeSheet();
-      if(a==='up'||a==='down'){const j=a==='up'?i-1:i+1;[sib[i],sib[j]]=[sib[j],sib[i]];closeSheet();save();return}
+      if(a==='up'||a==='down'){const j=near(a==='up'?-1:1);[sib[i],sib[j]]=[sib[j],sib[i]];closeSheet();save();return}
       if(a==='icon')return sheet(`<h3>Color</h3><div class="swatches">${CKEYS.map(k=>`<button data-col="${k}" class="${colorOf(n.id)===COLORS[k]?'on':''}" style="background:${COLORS[k]}" aria-label="${k}"></button>`).join('')}</div><h3>Ícono</h3><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px">${ICONS.map(ic=>`<button data-ic="${ic}" style="justify-content:center;padding:12px;${(n.icon||'ti-folder')===ic?'border-color:var(--pc);color:var(--pc)':''}"><i class="ti ${ic}" style="font-size:22px"></i></button>`).join('')}</div>`,bg2=>{
         bg2.querySelectorAll('[data-ic]').forEach(x=>x.onclick=()=>{n.icon=x.dataset.ic;closeSheet();save()});
         bg2.querySelectorAll('[data-col]').forEach(x=>x.onclick=()=>{n.color=x.dataset.col;closeSheet();save()});
