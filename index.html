@@ -138,6 +138,11 @@ body{--pc:#5b6ee1}
 .nhead{display:flex;align-items:center;gap:12px;margin:14px 0 6px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--pc) 12%,var(--bg));border-left:5px solid var(--pc)}
 .nhead .ttl{margin:0;flex:1;min-width:0;min-height:0;resize:none;overflow:hidden;line-height:1.25;font-size:19px}
 .sec h2 .ti{color:var(--pc)}
+.grip{display:none;color:var(--tx3);cursor:grab;touch-action:none;padding:10px 4px;margin:-10px -8px -10px -8px;flex-shrink:0}
+[data-sort] .grip{display:block}
+[data-sort] .row{user-select:none;-webkit-user-select:none}
+.list.sorting .row{transition:transform .15s;cursor:grabbing}
+.list.sorting .row.drag{transition:none;position:relative;z-index:2;background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.22)}
 .donesec{margin-top:16px}.donesec h2 .ti{color:var(--ok)}
 .seg button.on{background:var(--pc);color:#fff}
 button.pri{background:var(--pc);border-color:var(--pc);color:#fff}
@@ -452,6 +457,7 @@ function vHome(){
 function rowHtml(c){
   const s=stats(c);
   return `<div class="row ${c.status==='hecho'?'done':c.status}" data-open="${c.id}">
+    <i class="ti ti-grip-vertical grip" title="Arrastrar para ordenar"></i>
     <button class="chk ${c.status}" data-cycle="${c.id}" aria-label="Cambiar estado"><i class="ti ${STI[c.status]}"></i></button>
     <div class="main"><div class="t">${esc(c.title)}</div><div class="meta">
       ${c.status==='curso'?'<span style="color:var(--ac)">En curso</span>':''}
@@ -483,8 +489,8 @@ function vNode(n){
       <div class="kmv"><button data-mv="${c.id}" data-dir="-1" ${ki===0?'style="visibility:hidden"':''} aria-label="Mover a la izquierda"><i class="ti ti-arrow-left"></i></button><button data-mv="${c.id}" data-dir="1" ${ki===2?'style="visibility:hidden"':''} aria-label="Mover a la derecha"><i class="ti ti-arrow-right"></i></button></div></div>`}).join('')+`</div>`).join('')+`</div><div class="list" style="margin-top:8px">${addForm.replace('class="addrow"','class="addrow" style="border:0"')}</div>`;
   }else{
     const open=kids.filter(c=>c.status!=='hecho'),done=kids.filter(c=>c.status==='hecho');
-    h+=`<div class="list">${open.map(rowHtml).join('')}${addForm.replace('class="addrow"',open.length?'class="addrow"':'class="addrow" style="border:0"')}</div>`;
-    if(done.length)h+=`<div class="sec donesec"><h2><i class="ti ti-circle-check"></i>Hechas · ${done.length}</h2></div><div class="list">${done.map(rowHtml).join('')}</div>`;
+    h+=`<div class="list" data-sort="${n.id}">${open.map(rowHtml).join('')}${addForm.replace('class="addrow"',open.length?'class="addrow"':'class="addrow" style="border:0"')}</div>`;
+    if(done.length)h+=`<div class="sec donesec"><h2><i class="ti ti-circle-check"></i>Hechas · ${done.length}</h2></div><div class="list" data-sort="${n.id}">${done.map(rowHtml).join('')}</div>`;
   }
   h+=`<div class="sec"><h2><i class="ti ti-notes"></i>Notas</h2></div>`+
     n.notes.slice().reverse().map(x=>`<div class="note rich" data-note="${x.id}"><div class="d">${fmtTs(x.date)}<i class="ti ti-pencil" style="float:right;font-size:15px"></i></div>${noteBody(x)}</div>`).join('')+
@@ -641,6 +647,52 @@ function lightbox(nodeId,i){
 }
 let toastT;
 function toast(msg,ms=2500){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t)}t.textContent=msg;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',ms)}
+
+/* ---------- ordenar arrastrando ---------- */
+let drag=null,justDragged=false;
+document.addEventListener('pointerdown',e=>{
+  justDragged=false;
+  if(drag||e.button!==0||!e.isPrimary)return;
+  const row=e.target.closest('[data-sort] .row');if(!row||e.target.closest('button'))return;
+  if(e.pointerType!=='mouse'&&!e.target.closest('.grip'))return;
+  const list=row.parentElement,rows=[...list.querySelectorAll('.row')];
+  if(rows.length<2)return;
+  drag={pid:e.pointerId,row,list,rows,from:rows.indexOf(row),to:rows.indexOf(row),y0:e.clientY+scrollY,cy:e.clientY,on:false};
+});
+function dragStep(){
+  const d=drag;if(!d||!d.on)return;
+  if(!d.row.isConnected){dragEnd(false);return}
+  if(d.cy<90)scrollBy(0,-8);else if(d.cy>innerHeight-110)scrollBy(0,8);
+  const n=d.rows.length,me=d.pos[d.from];
+  const dy=Math.max(d.pos[0].t-me.t,Math.min(d.pos[n-1].t+d.pos[n-1].h-me.t-me.h,d.cy+scrollY-d.y0));
+  const top=me.t+dy,bot=top+me.h;let to=d.from;
+  d.pos.forEach((p,i)=>{const mid=p.t+p.h/2;if(i<d.from&&top<mid)to=Math.min(to,i);if(i>d.from&&bot>mid)to=Math.max(to,i)});
+  d.to=to;
+  d.rows.forEach((x,i)=>{x.style.transform=i===d.from?`translateY(${dy}px)`:i>d.from&&i<=to?`translateY(${-me.h}px)`:i<d.from&&i>=to?`translateY(${me.h}px)`:''});
+  requestAnimationFrame(dragStep);
+}
+function dragEnd(commit){
+  const d=drag;drag=null;if(!d||!d.on)return;
+  justDragged=true;d.list.classList.remove('sorting');d.row.classList.remove('drag');d.rows.forEach(x=>x.style.transform='');
+  const e=M[d.list.dataset.sort];
+  if(!commit||!d.row.isConnected||!e||d.to===d.from)return;
+  const ids=d.rows.map(x=>x.dataset.open);ids.splice(d.to,0,ids.splice(d.from,1)[0]);
+  const kids=e.n.children,set=new Set(ids),byId=new Map(kids.map(c=>[c.id,c]));let k=0;
+  e.n.children=kids.map(c=>set.has(c.id)?byId.get(ids[k++]):c);
+  save();
+}
+window.addEventListener('pointermove',e=>{
+  const d=drag;if(!d||e.pointerId!==d.pid)return;
+  d.cy=e.clientY;
+  if(!d.on&&Math.abs(e.clientY+scrollY-d.y0)>5){
+    d.on=true;d.pos=d.rows.map(x=>{const b=x.getBoundingClientRect();return{t:b.top+scrollY,h:b.height}});
+    d.list.classList.add('sorting');d.row.classList.add('drag');requestAnimationFrame(dragStep);
+  }
+});
+window.addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.pid)dragEnd(true)});
+window.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.pid)dragEnd(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag)dragEnd(false)});
+document.addEventListener('click',e=>{if(justDragged){justDragged=false;e.stopPropagation();e.preventDefault()}},true);
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',e=>{
